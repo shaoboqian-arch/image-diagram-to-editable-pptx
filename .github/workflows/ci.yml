@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip -r requirements.txt
+
+      - name: Install LibreOffice and CJK font (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-impress fonts-noto-cjk
+
+      - name: Privacy & encoding hygiene gate
+        shell: python
+        run: |
+          import os, sys
+          forbidden = [
+              'Users/' + 'admin',
+              'Users\\' + 'admin',
+              '.work' + 'buddy',
+              chr(0xFFFD),
+          ]
+          skip_dirs = {'.git', '__pycache__'}
+          bad = []
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in skip_dirs]
+              for fn in files:
+                  if not fn.endswith(('.py', '.md', '.txt', '.yml', '.yaml')):
+                      continue
+                  p = os.path.join(root, fn)
+                  txt = open(p, encoding='utf-8').read()
+                  for needle in forbidden:
+                      if needle in txt:
+                          bad.append((p, needle))
+          if bad:
+              for p, needle in bad:
+                  print(f'FORBIDDEN TOKEN {needle!r} found in {p}', file=sys.stderr)
+              sys.exit(1)
+          print('Hygiene gate passed: 0 forbidden tokens.')
+
+      - name: Syntax check all scripts
+        run: python -m py_compile scripts/_common.py scripts/measure.py scripts/erase_text.py scripts/calibrate.py scripts/build_pptx.py scripts/check_editable.py scripts/verify.py examples/generate_demo.py
+
+      - name: Run unit & end-to-end tests
+        run: python -m unittest discover -s tests -v
