@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="four-piece-generator" content="fde-four-piece-v1">
+<title>image-diagram-to-editable-pptx（流程图截图转可编辑 PPTX） · 项目结构介绍</title>
+<style>
+:root {
+  --font: "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  --r-card: 14px;
+  --r-sm: 8px;
+  --r-pill: 999px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #050507;
+  --panel: rgba(14, 14, 17, 0.92);
+  --card: rgba(255, 255, 255, 0.075);
+  --card-hover: rgba(255, 255, 255, 0.12);
+  --pill: rgba(255, 255, 255, 0.08);
+  --rim-top: rgba(255, 255, 255, 0.14);
+  --rim-bot: rgba(255, 255, 255, 0.05);
+  --line: rgba(255, 255, 255, 0.09);
+  --t1: #FFFFFF;
+  --t2: #A1A1A6;
+  --t3: #8E8E93;
+  --ok: #73F94C;
+  --ok-bg: rgba(115, 249, 76, 0.12);
+  --info: #64D2FF;
+  --info-bg: rgba(100, 210, 255, 0.12);
+  --warn: #FFCC00;
+  --warn-bg: rgba(255, 204, 0, 0.12);
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F2F2F7;
+  --panel: rgba(255, 255, 255, 0.92);
+  --card: rgba(255, 255, 255, 0.90);
+  --card-hover: rgba(255, 255, 255, 0.98);
+  --pill: rgba(0, 0, 0, 0.05);
+  --rim-top: rgba(255, 255, 255, 0.85);
+  --rim-bot: rgba(0, 0, 0, 0.06);
+  --line: rgba(0, 0, 0, 0.08);
+  --t1: #1C1C1E;
+  --t2: #5F5F65;
+  --t3: #6E6E73;
+  --ok: #1F8F43;
+  --ok-bg: rgba(52, 199, 89, 0.14);
+  --info: #007AFF;
+  --info-bg: rgba(0, 122, 255, 0.10);
+  --warn: #B16B00;
+  --warn-bg: rgba(255, 204, 0, 0.18);
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--t1);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+.num, .mono { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); font-size: 12px; }
+a { color: var(--info); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 24px 22px 52px; }
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.b-info { background: var(--info-bg); color: var(--info); }
+.b-ok { background: var(--ok-bg); color: var(--ok); }
+.b-warn { background: var(--warn-bg); color: var(--warn); }
+.b-muted { background: var(--pill); color: var(--t2); }
+.subtitle { margin-top: 6px; color: var(--t2); font-size: 13px; max-width: 780px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.nav-link, .btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--pill);
+  color: var(--t1);
+  border-radius: var(--r-sm);
+  padding: 6px 12px;
+  font-size: 12px;
+  font-family: var(--font);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.16s var(--ease), transform 0.12s var(--ease);
+}
+.nav-link:hover, .btn:hover { background: var(--card-hover); text-decoration: none; }
+.nav-link.is-cur { background: var(--info-bg); color: var(--info); border-color: transparent; font-weight: 600; }
+.btn:active { transform: scale(0.98); }
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.kpi {
+  background: var(--card);
+  border-radius: var(--r-card);
+  padding: 12px 14px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+  box-shadow: var(--shadow);
+}
+.kpi-k { color: var(--t3); font-size: 11px; margin-bottom: 4px; }
+.kpi-v { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; word-break: break-word; }
+.section {
+  background: var(--panel);
+  border-radius: var(--r-card);
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.section h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.prose p { margin: 0 0 8px; color: var(--t2); }
+.prose p:last-child { margin-bottom: 0; }
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.sub-card {
+  background: var(--card);
+  border-radius: var(--r-sm);
+  padding: 12px 14px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+}
+.sub-card h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--t1); }
+.sub-card ul { margin: 0; padding-left: 16px; color: var(--t2); font-size: 12px; }
+.sub-card li { margin: 3px 0; }
+.sub-card p { margin: 0; color: var(--t2); font-size: 12px; }
+pre.tree, pre.cmd {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--r-sm);
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-x: auto;
+  color: var(--t1);
+}
+.cmd-block + .cmd-block { margin-top: 10px; }
+.cmd-label { font-size: 11px; color: var(--t3); margin-bottom: 4px; font-weight: 600; }
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 520px; }
+th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--t3);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+  color: var(--t2);
+}
+tr:last-child td { border-bottom: none; }
+td.k-col { font-weight: 600; color: var(--t1); white-space: nowrap; }
+td.mono { font-family: var(--mono); font-size: 12px; color: var(--t1); white-space: nowrap; }
+ul.rules { margin: 0; padding-left: 18px; color: var(--t2); }
+ul.rules li { margin: 5px 0; }
+.notice {
+  background: var(--warn-bg);
+  color: var(--t1);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.notice b { color: var(--warn); }
+details.month-group {
+  background: var(--card);
+  border-radius: var(--r-sm);
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-top: 0.5px solid var(--rim-top);
+  border-bottom: 0.5px solid var(--rim-bot);
+}
+details.month-group summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--t1);
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.commit-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.commit-row {
+  display: grid;
+  grid-template-columns: 88px 74px 1fr;
+  gap: 10px;
+  align-items: baseline;
+  font-size: 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.commit-row:first-child { border-top: none; padding-top: 0; }
+.c-date { font-family: var(--mono); color: var(--t3); font-variant-numeric: tabular-nums; }
+.c-hash { font-family: var(--mono); color: var(--info); font-variant-numeric: tabular-nums; }
+.c-msg { color: var(--t2); word-break: break-word; }
+.foot { margin-top: 16px; color: var(--t3); font-size: 11px; text-align: right; }
+@media (max-width: 640px) {
+  .commit-row { grid-template-columns: 1fr; gap: 2px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topbar">
+    <div>
+      <div class="title-row">
+        <h1>image-diagram-to-editable-pptx（流程图截图转可编辑 PPTX） · 项目结构介绍</h1>
+        <span class="badge b-info">#23</span>
+        <span class="badge b-ok">V1.0.0</span>
+        <span class="badge b-ok">公开</span>
+      </div>
+      <div class="subtitle">将流程图 / 架构图 / 信息图截图重建为「文字可编辑、图形像素级保真」的原生 PPTX</div>
+    </div>
+    <nav class="actions" aria-label="四件套导航">
+      <a href="项目结构介绍.html" class="nav-link is-cur">项目结构介绍</a>
+      <a href="更新日志.html" class="nav-link">更新日志</a>
+      <a href="README.md" class="nav-link">README.md</a>
+      <button type="button" class="btn" id="themeBtn">切换主题</button>
+    </nav>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="kpi"><div class="kpi-k">技术栈</div><div class="kpi-v">Python / python-pptx / LibreOffice</div></div>
+    <div class="kpi"><div class="kpi-k">设计定位</div><div class="kpi-v">文档智能 · 两层保真 · Agent Skill</div></div>
+    <div class="kpi"><div class="kpi-k">当前里程碑</div><div class="kpi-v">V1.0.0（MIT 开源 + 双平台 CI + Agent Skill）</div></div>
+    <div class="kpi"><div class="kpi-k">最近日期</div><div class="kpi-v">2026-12-29</div></div>
+  </section>
+
+  <section class="section"><h2>项目简介</h2><div class="prose"><p>image-diagram-to-editable-pptx 把流程图、架构图和信息图截图重建为「文字可编辑、图形像素级保真」的原生 PowerPoint（.pptx）。用 PPT 形状重画流程图时，圆角、连线、箭头、图标、渐变和阴影很容易走样；本工具改用「干净去字底图 + 上层原生文本框」的两层结构，做到图形原样保留、文字双击即改。</p><p>它既是一套可直接运行的 跨平台多色通用 Python 管线，也是一个即插即用的 Agent Skill（兼容 Antigravity / Claude Code / Codex 等）。全部处理在本机离线完成，不上传业务原图，也不在产物中写入本机绝对路径。</p></div></section>
+  <section class="section"><h2>主要功能模块</h2><div class="cards-grid"><article class="sub-card"><h3>🧩 两层结构重建（文字可编辑 + 图形保真）</h3><ul><li>┌──────────────────────────────────────────┐</li><li>│  上层：原生 PowerPoint 文本框             │  ← 真文字，可双击改字、改色、改字体</li><li>├──────────────────────────────────────────┤</li><li>│  下层：去字后的干净背景 PNG               │  ← 图标 / 连线 / 渐变与原图像素一致</li><li>└──────────────────────────────────────────┘</li><li>下层保留原图全部图标、连线、箭头、渐变与阴影，上层写入原生可编辑文本框与 CJK 三字体槽（a:latin / a:ea / a:cs）</li><li>修复右对齐文本框扩框方向（向左扩以锚定右边缘），避免重复写入 a:ea / a:cs 节点</li></ul></article><article class="sub-card"><h3>🎨 HSV 多色通用检测与跨平台探测</h3><ul><li>HSV 多色通用检测：原生支持蓝 / 橙 / 绿 / 红 / 紫 / 青及深灰中性横幅，保护任意颜色图标并防止深海军蓝正文被误吞为图标</li><li>跨平台自动探测：自动适配 Windows（微软雅黑）、macOS（STHeiti / PingFang SC）、Linux（Noto Sans CJK SC / WenQuanYi），并自动查找 LibreOffice soffice；支持环境变量与 CLI 覆盖</li><li>动态边界与隐私脱敏：measure.py 使用动态 W, H 阈值、排除彩色连接箭头、合并中文标点后同行长句，且 source_image 仅记录文件名不泄露本机路径</li></ul></article><article class="sub-card"><h3>🛡️ 三道自动质量闸门</h3><ul><li>calibrate.py 基于 font.getbbox() 动态画布（超长横幅不截断），亮色极性按色值亮度自动判定，触及搜索上限显式报 HIT-SEARCH-CAP</li><li>verify.py 默认取原图实际宽度、TemporaryDirectory() 自动清理临时文件，支持中西文混排自动间距识别与 --strict 退出码</li></ul></article><article class="sub-card"><h3>🤖 即插即用 Agent Skill</h3><ul><li>仓库内置完整 SKILL.md（含踩坑清单与验收口径），可直接作为 Agent Skill 挂载到主流编码 Agent</li><li>安装后可直接用自然语言发起：「把这张架构图截图做成文字可编辑的 PPTX，图形尽量不要走样」</li></ul></article></div></section>
+  <section class="section"><h2>技术栈</h2><div class="tbl-wrap"><table><thead><tr><th>层级</th><th>技术选型</th></tr></thead><tbody><tr><td class="k-col">核心语言与管线</td><td>Python 3.10+（6 步确定性 CLI 流水线）</td></tr><tr><td class="k-col">图像与 PPT 生成</td><td>Pillow · NumPy · python-pptx（详见 requirements.txt）</td></tr><tr><td class="k-col">渲染核验</td><td>LibreOffice Impress（无头回图）+ 系统 CJK 字体探测</td></tr><tr><td class="k-col">测试与门禁</td><td>unittest 单元/端到端测试 + GitHub Actions 双平台 CI（Ubuntu + Windows）</td></tr></tbody></table></div></section>
+  <section class="section"><h2>项目目录结构</h2><pre class="tree">image-diagram-to-editable-pptx/
+├── SKILL.md                       # Agent Skill 主文档（含完整踩坑与验收口径）
+├── README.md                      # 项目说明（本文件）
+├── LICENSE                        # MIT License
+├── requirements.txt               # Python 依赖
+├── scripts/
+│   ├── _common.py                 # 通用 HSV 指标 + 跨平台字体/LibreOffice 探测
+│   ├── measure.py                 # ① 测量与评审队列
+│   ├── erase_text.py              # ② 横向插值去字与残字自检
+│   ├── calibrate.py               # ③ 逐块像素标定
+│   ├── build_pptx.py              # ④ 生成 PPTX 与字号闸门
+│   ├── check_editable.py          # ⑤ 原生可编辑性与 CJK 三槽校验
+│   └── verify.py                  # ⑥ LibreOffice 渲染核验与差异叠加图
+├── examples/                      # 合成演示生成器与实测产物
+├── tests/                         # 单元测试 + 端到端测试
+└── .github/workflows/ci.yml       # Ubuntu + Windows 双平台 CI 与卫生门禁</pre></section>
+  <section class="section"><h2>运行与验证入口</h2><div class="cmd-block"><div class="cmd-label">操作说明 · 命令行（六步流水线）</div><pre class="cmd">S=&quot;scripts&quot;
+
+# 1) 测量：定位卡片 / 任意色横条 / 图标 / 页面文字，生成 spec.json
+python &quot;$S/measure.py&quot; diagram.png --out spec.json
+
+# 2) 去字：逐行横向插值擦除文字 + 残字自检
+python &quot;$S/erase_text.py&quot; diagram.png --spec spec.json --out bg_clean.png --mask-out mask.png --strict
+
+# 3) 填字并标定字号：先在 spec.json 中将 [L*]/[B]/[P*] 改为真实文字并清空 review_queue
+python &quot;$S/calibrate.py&quot; diagram.png --spec spec.json --strict
+
+# 4) 生成 PPTX：底图 + 原生文本框 + 三字体槽 + 字号闸门
+python &quot;$S/build_pptx.py&quot; --spec spec.json --bg bg_clean.png --out diagram.pptx --strict
+
+# 5) 可编辑性校验：验证原生文本框、字体统一、字号范围、中文三槽
+python &quot;$S/check_editable.py&quot; diagram.pptx
+
+# 6) 渲染核验：LibreOffice 无头渲染回图 + 差异叠加图 + 逐块偏差表
+python &quot;$S/verify.py&quot; --pptx diagram.pptx --src diagram.png --spec spec.json --diff-out diff.png --strict</pre></div><div class="cmd-block"><div class="cmd-label">操作说明 · 作为 Agent Skill 使用</div><pre class="cmd"># 示例（按你使用的 Agent 工具调整目录）：
+# Antigravity / 通用 .agents:  ~/.agents/skills/image-diagram-to-editable-pptx
+# Claude Code:                 ~/.claude/skills/image-diagram-to-editable-pptx
+# Codex:                       ~/.codex/skills/image-diagram-to-editable-pptx
+# 其他兼容 Agent:              &lt;your-agent-skills-dir&gt;/image-diagram-to-editable-pptx
+git clone https://github.com/shaoboqian-arch/image-diagram-to-editable-pptx.git</pre></div><div class="cmd-block"><div class="cmd-label">开发指南 · 本地构建与验证</div><pre class="cmd">git clone https://github.com/shaoboqian-arch/image-diagram-to-editable-pptx.git
+cd image-diagram-to-editable-pptx
+python -m unittest discover -s tests -v</pre></div></section>
+  <section class="section"><h2>使用边界与隐私红线</h2><ul class="rules"><li>照片/复杂纹理背景：不适用（缺乏可插值还原的纯色/平滑渐变底）。</li><li>两层结构上限：底图图形不可直接拖拽改色；如需“能挪卡片/改结构”，请参考 SKILL.md 中的「结构层模式」。</li><li>字体替换：若原图使用本机未安装的窄体字，可在 PPT 内通过「开始 → 替换字体」一键替换，坐标与字号无需重算。</li><li>中西文自动间距：PowerPoint / WPS / LibreOffice 会在中西文之间自动插入约 1/8 em 空隙，verify.py 已在 ≤6% 范围内自动豁免。</li><li>隐私与离线边界：全部步骤本地执行，不上传图片；source_image 仅记录文件名，公开仓严禁提交真实业务原图或含本机用户名的路径。</li><li>许可证：本项目采用 MIT 许可证 开源。</li></ul></section>
+
+  <div class="foot">#23 image-diagram-to-editable-pptx · 同源四件套（fde-four-piece-v1）· 依据仓内真实 README 与台账生成</div>
+</div>
+<script>
+const KEY = "fde_four_piece_theme";
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  localStorage.setItem(KEY, t);
+  document.getElementById("themeBtn").textContent = t === "dark" ? "切至亮色极简" : "切至炭灰玻璃";
+}
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const cur = document.documentElement.getAttribute("data-theme") || "dark";
+  applyTheme(cur === "dark" ? "light" : "dark");
+});
+applyTheme(localStorage.getItem(KEY) || "dark");
+</script>
+</body>
+</html>
