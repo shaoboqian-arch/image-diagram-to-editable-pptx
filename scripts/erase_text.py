@@ -23,7 +23,7 @@ from PIL import Image
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import is_accent_pixel, rgb_to_hsv_metrics
+from _common import ensure_utf8_stdio, is_accent_pixel, rgb_to_hsv_metrics
 
 # A text run is "still there" if its box keeps more ink contrast than the plate
 # around it. Relative thresholds work across light and dark themes.
@@ -122,6 +122,7 @@ def check_residual(before, after, spec):
 
 
 def main():
+    ensure_utf8_stdio()
     ap = argparse.ArgumentParser(
         description='Erase text rects with horizontal gradient fill + self-check.'
     )

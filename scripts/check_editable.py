@@ -76,7 +76,7 @@ def inspect_pptx(path, size_lo_pt=DEFAULT_SIZE_LO_PT,
             ok = False
         if missing_slots > 0:
             print('  !! %d CJK run(s) missing a:ea / a:cs font slot '
-                  '(risks falling back to SimSun/宋体)' % missing_slots)
+                  '(risks falling back to SimSun)' % missing_slots)
             ok = False
         wild = [s for s in sorted(sizes) if not (size_lo_pt <= s <= size_hi_pt)]
         if wild:
@@ -95,6 +95,13 @@ def inspect_pptx(path, size_lo_pt=DEFAULT_SIZE_LO_PT,
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, 'reconfigure', None)
+        if reconf is not None:
+            try:
+                reconf(encoding='utf-8', errors='replace')
+            except Exception:
+                pass
     ap = argparse.ArgumentParser(
         description='Verify PPTX contains native editable text with valid sizes and CJK slots.'
     )

@@ -19,7 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import find_default_fonts, rgb_hex_luminance
+from _common import ensure_utf8_stdio, find_default_fonts, rgb_hex_luminance
 
 
 def ink_box(txt, path, size):
@@ -92,6 +92,7 @@ def calibrate(txt, tw, th, bold, fbold, freg, min_px=10, max_px=120):
 
 
 def main():
+    ensure_utf8_stdio()
     def_bold, def_reg, _ = find_default_fonts()
     ap = argparse.ArgumentParser(
         description='Calibrate per-block font sizes against source ink boxes.'

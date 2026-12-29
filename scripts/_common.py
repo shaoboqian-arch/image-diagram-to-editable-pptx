@@ -10,8 +10,20 @@ Provides:
 """
 import os
 import shutil
+import sys
 
 import numpy as np
+
+
+def ensure_utf8_stdio():
+    """Avoid UnicodeEncodeError on non-UTF-8 Windows consoles (e.g. cp1252)."""
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, 'reconfigure', None)
+        if reconf is not None:
+            try:
+                reconf(encoding='utf-8', errors='replace')
+            except Exception:
+                pass
 
 
 def rgb_to_hsv_metrics(arr):

@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import find_soffice, rgb_hex_luminance
+from _common import ensure_utf8_stdio, find_soffice, rgb_hex_luminance
 
 
 def render(pptx, outdir, soffice_exe):
@@ -55,6 +55,7 @@ def ink_bbox(img, x0, y0, x1, y1, light=False, thr=175):
 
 
 def main():
+    ensure_utf8_stdio()
     ap = argparse.ArgumentParser(
         description='Render PPTX with LibreOffice and verify ink alignment against source.'
     )

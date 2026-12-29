@@ -120,6 +120,13 @@ def build(spec, bg, out, skip_review=False, font_override=None,
 
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, 'reconfigure', None)
+        if reconf is not None:
+            try:
+                reconf(encoding='utf-8', errors='replace')
+            except Exception:
+                pass
     ap = argparse.ArgumentParser(
         description='Assemble clean background + native editable text boxes into PPTX.'
     )

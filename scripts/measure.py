@@ -35,7 +35,7 @@ from PIL import Image
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import find_default_fonts, is_accent_pixel, rgb_to_hsv_metrics
+from _common import ensure_utf8_stdio, find_default_fonts, is_accent_pixel, rgb_to_hsv_metrics
 
 
 # --------------------------------------------------------------------- utils
@@ -249,7 +249,7 @@ def light_in_block(arr, box):
             lines.append(list(b))
 
     out = []
-    gap_px = max(20, int(0.015 * W))
+    gap_px = max(32, int(0.025 * W))
     for L in sorted(lines, key=lambda z: z[1]):
         strip = m[L[1]:L[3] + 1, L[0]:L[2] + 1]
         idx = np.where(strip.any(axis=0))[0]
@@ -361,6 +361,7 @@ def flag_for_review(b, accent_blocks, W, H):
 
 
 def main():
+    ensure_utf8_stdio()
     ap = argparse.ArgumentParser(
         description='Measure a diagram image into spec.json (multi-theme HSV).'
     )
