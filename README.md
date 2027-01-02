@@ -6,7 +6,7 @@
 
 两层结构 · HSV 多色通用 · 三道自动闸门 · 跨平台探测 · Agent Skill
 
-![Version](https://img.shields.io/badge/version-V1.0.0-19c8b9.svg)
+![Version](https://img.shields.io/badge/version-V1.1.0-19c8b9.svg)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-brightgreen.svg)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
@@ -58,10 +58,13 @@
 - `calibrate.py` 基于 `font.getbbox()` 动态画布（超长横幅不截断），亮色极性按色值亮度自动判定，触及搜索上限显式报 `HIT-SEARCH-CAP`
 - `verify.py` 默认取原图实际宽度、`TemporaryDirectory()` 自动清理临时文件，支持中西文混排自动间距识别与 `--strict` 退出码
 
-### 🤖 即插即用 Agent Skill
+### 🤖 标准 MCP Server、Harness 自愈与拓扑导出（`v1.1.0`）
 
-- 仓库内置完整 `SKILL.md`（含踩坑清单与验收口径），可直接作为 Agent Skill 挂载到主流编码 Agent
-- 安装后可直接用自然语言发起：「把这张架构图截图做成文字可编辑的 PPTX，图形尽量不要走样」
+- **标准 stdio MCP Server**（`scripts/mcp_server.py`）：纯标准库 JSON-RPC 2.0（兼容 NDJSON / `Content-Length` 双帧），暴露 `diagram_doctor`、`diagram_measure`、`diagram_export_topology`、`diagram_build_and_verify`、`diagram_check_editable` 5 个工具，让主流 Agent 即插即用
+- **Agent Harness 自愈闭环**（`scripts/harness.py`）：串联去字、标定、构建、可编辑性与 LibreOffice 渲染核验，针对残字、字号越界与渲染偏移自动执行有界（`max_retries=3`）诊断重试
+- **结构化拓扑中间层**（`scripts/export_topology.py`）：同步产出 `diagram-topology/v1` 节点/连线 JSON 与 Mermaid `flowchart`，不编造未检测到的连线
+- **深色背景与多风格布局感知**：自动探测画布亮暗极性，原生兼容深色主题、密集九宫格、中英混排与六色高饱和节点（`light_in_block` 自动内缩圆角防止白底角点误检）
+- 仓库内置完整 `SKILL.md`（含 MCP 配置、踩坑清单与验收口径），可直接作为 Agent Skill 挂载到主流编码 Agent
 
 ## 技术栈
 
@@ -74,11 +77,11 @@
 
 ## 下载安装
 
-当前版本是 **V1.0.0**。前往 [Releases](https://github.com/shaoboqian-arch/image-diagram-to-editable-pptx/releases) 下载，或直接通过 Git 克隆使用：
+当前版本是 **V1.1.0**。前往 [Releases](https://github.com/shaoboqian-arch/image-diagram-to-editable-pptx/releases) 下载，或直接通过 Git 克隆使用：
 
 | 分发形式 | 说明 |
 |:---|:---|
-| `image-diagram-to-editable-pptx-v1.0.0.zip` | 预打包 Skill 压缩包，解压至 Agent 技能目录即用 |
+| `image-diagram-to-editable-pptx-v1.1.0.zip` | 预打包 Skill 压缩包，解压至 Agent 技能目录即用 |
 | Git 克隆源码 | `git clone https://github.com/shaoboqian-arch/image-diagram-to-editable-pptx.git` |
 
 **系统要求**：Windows / macOS / Linux + Python 3.10+。第 6 步渲染核验需要安装 **LibreOffice**（前 5 步纯 Python 即可运行）：
@@ -145,9 +148,18 @@ git clone https://github.com/shaoboqian-arch/image-diagram-to-editable-pptx.git
 | `examples/demo_blue_diff.png` | LibreOffice 渲染回图差异叠加图 |
 | `examples/demo_showcase.png` | 2×2 全链路对比展示图 |
 
-两张合成图在 `--strict` 模式下实测结果：
-- `demo_blue`（1600×900 蓝白）：13/13 块全部命中，残字自检 `clean`，`check_editable` `PASS`，`verify --strict` **`blocks to review: 0`**（`page ink IoU = 0.8959`）
-- `demo_multitheme`（1440×810 橙/绿/紫/炭灰）：11/11 块全部命中，残字自检 `clean`，`check_editable` `PASS`，`verify --strict` **`blocks to review: 0`**（`page ink IoU = 0.8970`）
+### 多风格黄金评测集实测（`v1.1.0`）
+
+运行 `python examples/golden_benchmark.py`（全部 6 套程序合成图，0 真实业务数据 / 0 本机路径），实测汇总 **6 / 6 通过**：
+
+| 场景 | 主题 | 标签召回 | 残字 / 可编辑 / 对齐 | Page Ink IoU | 拓扑（节点 / 连线） | 自愈 |
+|:---|:---:|:---:|:---:|---:|:---:|:---:|
+| `dark_arch` | 深色 | 11/11 (100%) | Clean / PASS / 0 bad | 0.9184 | 6 / 2 | 2 轮自愈 |
+| `dense_workflow` | 浅色 | 19/19 (100%) | Clean / PASS / 0 bad | 0.4314 | 9 / 12 | 1 轮直过 |
+| `cjk_latin_mix` | 浅色 | 9/9 (100%) | Clean / PASS / 0 bad | 0.8493 | 2 / 0 | 2 轮自愈 |
+| `multicolor` | 浅色 | 8/8 (100%) | Clean / PASS / 0 bad | 0.9683 | 7 / 7 | 1 轮直过 |
+| `demo_blue` | 浅色 | 13/13 (100%) | Clean / PASS / 0 bad | 0.8965 | 7 / 2 | 1 轮直过 |
+| `demo_multitheme` | 浅色 | 11/11 (100%) | Clean / PASS / 0 bad | 0.8976 | 7 / 0 | 1 轮直过 |
 
 ## 使用边界
 
@@ -184,15 +196,18 @@ image-diagram-to-editable-pptx/
 ├── LICENSE                        # MIT License
 ├── requirements.txt               # Python 依赖
 ├── scripts/
-│   ├── _common.py                 # 通用 HSV 指标 + 跨平台字体/LibreOffice 探测
-│   ├── measure.py                 # ① 测量与评审队列
+│   ├── _common.py                 # 通用 HSV 指标 + 画布极性 + 跨平台探测
+│   ├── measure.py                 # ① 测量与评审队列（支持深色/密集/多色）
 │   ├── erase_text.py              # ② 横向插值去字与残字自检
 │   ├── calibrate.py               # ③ 逐块像素标定
 │   ├── build_pptx.py              # ④ 生成 PPTX 与字号闸门
 │   ├── check_editable.py          # ⑤ 原生可编辑性与 CJK 三槽校验
-│   └── verify.py                  # ⑥ LibreOffice 渲染核验与差异叠加图
-├── examples/                      # 合成演示生成器与实测产物
-├── tests/                         # 单元测试 + 端到端测试
+│   ├── verify.py                  # ⑥ LibreOffice 渲染核验与差异叠加图
+│   ├── export_topology.py         # 结构化拓扑中间层导出（JSON + Mermaid）
+│   ├── harness.py                 # 自愈诊断重试闭环 Harness
+│   └── mcp_server.py              # 标准 stdio JSON-RPC 2.0 MCP Server
+├── examples/                      # 合成演示生成器、多风格黄金评测集与实测产物
+├── tests/                         # 单元 + E2E + 自愈 + MCP 集成测试
 └── .github/workflows/ci.yml       # Ubuntu + Windows 双平台 CI 与卫生门禁
 ```
 

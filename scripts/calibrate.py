@@ -47,11 +47,12 @@ def ink_box(txt, path, size):
     return int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1)
 
 
-def measure_source(arr, blk, light=False, thr=175):
+def measure_source(arr, blk, light=False, thr=None):
     """Ink box of the ORIGINAL text inside the block's search window.
 
     Polarity picks whichever mask (dark vs light) is sparser when `light` is
     set, so dark digits inside white badge circles are measured accurately.
+    For light/grey text on dark cards, an adaptive threshold prevents clipping.
     """
     x0 = max(0, int(blk['x']) - 4)
     y0 = max(0, int(blk['y']) - 4)
@@ -60,9 +61,21 @@ def measure_source(arr, blk, light=False, thr=175):
     reg = np.asarray(arr[y0:y1, x0:x1], dtype=np.float32)
     g = reg if reg.ndim == 2 else reg.mean(axis=2)
 
-    dark = g < thr
-    lite = g > thr
-    m = dark if (not light or dark.mean() <= lite.mean()) else lite
+    if thr is None:
+        bg_med = float(np.median(g))
+        if light and bg_med < 120.0:
+            thr_val = max(110.0, min(175.0, bg_med + 45.0))
+        else:
+            thr_val = 175.0
+    else:
+        thr_val = float(thr)
+
+    dark = g < thr_val
+    lite = g > thr_val
+    if light and float(np.median(g)) < 120.0:
+        m = lite
+    else:
+        m = dark if (not light or dark.mean() <= lite.mean()) else lite
 
     if m.sum() < 8:
         return None
@@ -91,6 +104,76 @@ def calibrate(txt, tw, th, bold, fbold, freg, min_px=10, max_px=120):
     return best
 
 
+def calibrate_spec(image_path, spec, font_bold, font_reg, min_px=10, max_px=120):
+    """Calibrate all text_blocks in `spec` in place; return structured diagnostics."""
+    with Image.open(image_path) as im:
+        arr = np.asarray(im.convert('L'))
+
+    is_dark_theme = spec.get('theme') == 'dark'
+    rows = []
+    problems = []
+    for idx, blk in enumerate(spec['text_blocks']):
+        txt = blk.get('text', '')
+        if not txt or str(txt).startswith('['):
+            rows.append({'index': idx, 'text': str(txt), 'status': 'placeholder'})
+            continue
+        col_lum = rgb_hex_luminance(blk.get('colour'), default=0.0)
+        light = col_lum > (145.0 if is_dark_theme else 180.0)
+        try:
+            t = measure_source(arr, blk, light)
+        except ValueError as e:
+            problems.append({
+                'index': idx, 'text': txt, 'kind': 'PANEL_COVERAGE',
+                'detail': str(e), 'dw_pct': None, 'size_px': None,
+            })
+            blk['size_px'] = None
+            rows.append({'index': idx, 'text': txt, 'status': 'skipped', 'detail': str(e)})
+            continue
+        if t is None:
+            problems.append({
+                'index': idx, 'text': txt, 'kind': 'NO_INK',
+                'detail': 'no ink found in the source box', 'dw_pct': None, 'size_px': None,
+            })
+            rows.append({'index': idx, 'text': txt, 'status': 'no_ink'})
+            continue
+        bold = bool(blk.get('bold'))
+        best = calibrate(txt, t[0], t[1], bold, font_bold, font_reg,
+                         min_px=min_px, max_px=max_px)
+        if best is None:
+            problems.append({
+                'index': idx, 'text': txt, 'kind': 'NO_FIT',
+                'detail': 'no font size produced measurable ink', 'dw_pct': None, 'size_px': None,
+            })
+            rows.append({'index': idx, 'text': txt, 'status': 'no_fit'})
+            continue
+        _, size, w, h = best
+        blk['size_px'] = size
+        blk['rendered_w'] = w
+        blk['rendered_h'] = h
+        dw = 100.0 * (w - t[0]) / max(t[0], 1)
+        err = abs(w - t[0]) + 2 * abs(h - t[1])
+        flags = []
+        if size >= max_px - 1:
+            flags.append('HIT-SEARCH-CAP')
+            problems.append({
+                'index': idx, 'text': txt, 'kind': 'HIT_SEARCH_CAP',
+                'detail': f'size_px reached cap {max_px - 1}', 'dw_pct': round(dw, 2), 'size_px': size,
+            })
+        if abs(dw) > 3:
+            flags.append('WIDTH-OFF %+.1f%%' % dw)
+            problems.append({
+                'index': idx, 'text': txt, 'kind': 'WIDTH_OFF',
+                'detail': f'width off {dw:+.1f}%', 'dw_pct': round(dw, 2), 'size_px': size,
+            })
+        rows.append({
+            'index': idx, 'text': txt, 'status': 'ok' if not flags else 'warn',
+            'target_w': t[0], 'target_h': t[1], 'size_px': size,
+            'rendered_w': w, 'rendered_h': h, 'err': err,
+            'dw_pct': round(dw, 2), 'flags': flags,
+        })
+    return {'spec': spec, 'blocks': rows, 'problems': problems}
+
+
 def main():
     ensure_utf8_stdio()
     def_bold, def_reg, _ = find_default_fonts()
@@ -116,57 +199,39 @@ def main():
               'or set DIAGRAM_FONT_REG.' % args.font_reg, file=sys.stderr)
         sys.exit(2)
 
-    arr = np.asarray(Image.open(args.image).convert('L'))
     with open(args.spec, encoding='utf-8') as f:
         spec = json.load(f)
 
+    result = calibrate_spec(
+        args.image, spec, args.font_bold, args.font_reg,
+        min_px=args.min_px, max_px=args.max_px,
+    )
     print(f'{"text":<30}{"target":>10}{"-> px":>7}{"rendered":>12}  err')
-    problems = []
-    for blk in spec['text_blocks']:
-        txt = blk.get('text', '')
-        if not txt or str(txt).startswith('['):
-            print(f'{str(txt)[:28]:<30}  (placeholder - fill in real text first)')
-            continue
-        light = rgb_hex_luminance(blk.get('colour'), default=0.0) > 180.0
-        try:
-            t = measure_source(arr, blk, light)
-        except ValueError as e:
-            print(f'{txt[:28]:<30}  SKIPPED: {e}')
-            problems.append(txt)
-            blk['size_px'] = None
-            continue
-        if t is None:
+    for row in result['blocks']:
+        txt = row['text']
+        st = row['status']
+        if st == 'placeholder':
+            print(f'{txt[:28]:<30}  (placeholder - fill in real text first)')
+        elif st == 'skipped':
+            print(f'{txt[:28]:<30}  SKIPPED: {row["detail"]}')
+        elif st == 'no_ink':
             print(f'{txt[:28]:<30}  (no ink found in the source box)')
-            problems.append(txt)
-            continue
-        bold = bool(blk.get('bold'))
-        best = calibrate(txt, t[0], t[1], bold, args.font_bold, args.font_reg,
-                         min_px=args.min_px, max_px=args.max_px)
-        if best is None:
-            problems.append(txt)
-            continue
-        _, size, w, h = best
-        blk['size_px'] = size
-        blk['rendered_w'] = w
-        blk['rendered_h'] = h
-        dw = 100.0 * (w - t[0]) / max(t[0], 1)
-        err = abs(w - t[0]) + 2 * abs(h - t[1])
-        flag = '' if err <= 12 else '  <<'
-        if size >= args.max_px - 1:
-            flag += '  HIT-SEARCH-CAP'
-            problems.append(txt)
-        if abs(dw) > 3:
-            flag += '  WIDTH-OFF %+.1f%%' % dw
-            if txt not in problems:
-                problems.append(txt)
-        print(f'{txt[:28]:<30}{t[0]:>5}x{t[1]:<4}{size:>7}{w:>6}x{h:<5}  {err}{flag}')
+        elif st == 'no_fit':
+            print(f'{txt[:28]:<30}  (no size fit)')
+        else:
+            flag = '' if row['err'] <= 12 else '  <<'
+            if row['flags']:
+                flag += '  ' + '  '.join(row['flags'])
+            print(f'{txt[:28]:<30}{row["target_w"]:>5}x{row["target_h"]:<4}'
+                  f'{row["size_px"]:>7}{row["rendered_w"]:>6}x{row["rendered_h"]:<5}  {row["err"]}{flag}')
 
     with open(args.spec, 'w', encoding='utf-8') as f:
         json.dump(spec, f, ensure_ascii=False, indent=2)
     print('\nsizes written back to', args.spec)
-    if problems:
-        print('\n!! %d block(s) need attention (see SKILL.md):' % len(problems))
-        for p in problems:
+    problem_names = list(dict.fromkeys(p['text'] for p in result['problems']))
+    if problem_names:
+        print('\n!! %d block(s) need attention (see SKILL.md):' % len(problem_names))
+        for p in problem_names:
             print('   -', p)
         print('   Narrow the block rectangle to the glyphs, or fix the font,')
         print('   then re-run. Do NOT ship a >3%% width error on centred text.')

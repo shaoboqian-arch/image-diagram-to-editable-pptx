@@ -35,7 +35,13 @@ from PIL import Image
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _common import ensure_utf8_stdio, find_default_fonts, is_accent_pixel, rgb_to_hsv_metrics
+from _common import (
+    detect_canvas_polarity,
+    ensure_utf8_stdio,
+    find_default_fonts,
+    is_accent_pixel,
+    rgb_to_hsv_metrics,
+)
 
 
 # --------------------------------------------------------------------- utils
@@ -70,21 +76,34 @@ def _rect_overlaps(a, b, pad=0):
 
 # -------------------------------------------------------------------- shapes
 def find_cards(arr):
-    """White/near-white rounded rectangles = content cards.
+    """Rounded content cards — supports both light and dark canvases.
 
-    All three channels must be high so pale-tinted page backgrounds do not
-    merge into one giant blob. Border-touching components are rejected.
+    On light canvases: white/near-white panels (all channels > 242).
+    On dark canvases: neutral/slate panels noticeably brighter than the border
+    canvas background. Border-touching components are rejected.
     """
-    a = np.asarray(arr, dtype=np.int16)
-    r, g, b = a[:, :, 0], a[:, :, 1], a[:, :, 2]
-    white = (r > 242) & (g > 242) & (b > 242)
-    closed = ndimage.binary_fill_holes(
-        ndimage.binary_closing(white, np.ones((1, 11), bool)))
+    is_dark, _, bg_lum = detect_canvas_polarity(arr)
+    H, W = arr.shape[:2]
+    if is_dark:
+        lum, _, chroma = rgb_to_hsv_metrics(arr)
+        panel = (lum >= bg_lum + 8.0) & (lum <= 140.0) & (chroma <= 55.0)
+        opened = ndimage.binary_opening(panel, np.ones((3, 3), bool))
+        closed = ndimage.binary_fill_holes(
+            ndimage.binary_closing(opened, np.ones((1, 11), bool)))
+        min_area = max(4500, int(0.0035 * W * H))
+        min_w = max(90, int(0.06 * W))
+        min_h = max(40, int(0.04 * H))
+    else:
+        a = np.asarray(arr, dtype=np.int16)
+        r, g, b = a[:, :, 0], a[:, :, 1], a[:, :, 2]
+        white = (r > 242) & (g > 242) & (b > 242)
+        closed = ndimage.binary_fill_holes(
+            ndimage.binary_closing(white, np.ones((1, 11), bool)))
+        min_area = max(6000, int(0.005 * W * H))
+        min_w = max(100, int(0.07 * W))
+        min_h = max(44, int(0.045 * H))
+
     lab, _ = ndimage.label(closed)
-    H, W = white.shape
-    min_area = max(6000, int(0.005 * W * H))
-    min_w = max(100, int(0.07 * W))
-    min_h = max(44, int(0.045 * H))
     cards = []
     for i, sl in enumerate(ndimage.find_objects(lab), start=1):
         ys, xs = sl
@@ -113,6 +132,7 @@ def find_accent_blocks(arr, cards=None):
     backgrounds are not mistaken for text bars.
     """
     H, W = arr.shape[:2]
+    is_dark, _, _ = detect_canvas_polarity(arr)
     lum, sat, chroma = rgb_to_hsv_metrics(arr)
     cards = [c for c in (cards or []) if not is_canvas(c, W, H)]
 
@@ -121,17 +141,24 @@ def find_accent_blocks(arr, cards=None):
                               min_chroma=55.0, min_sat=0.28, max_lum=215.0)
     sat_mask = ndimage.binary_opening(sat_raw, np.ones((5, 5), bool))
 
-    # 2) Dark neutral bars/banners (charcoal/black), heavier opening filters
-    #    out thick glyph strokes of dark headings on light backgrounds.
-    dark_raw = (lum < 90.0) & (chroma <= 55.0)
-    dark_mask = ndimage.binary_opening(dark_raw, np.ones((15, 15), bool))
-
-    min_area = max(3000, int(0.0025 * W * H))
-    min_w = max(80, int(0.06 * W))
-    min_h = max(28, int(0.028 * H))
+    if is_dark:
+        # On dark canvases skip neutral dark_mask so the canvas/cards aren't swallowed
+        masks = (sat_mask,)
+        min_area = max(2400, int(0.002 * W * H))
+        min_w = max(72, int(0.05 * W))
+        min_h = max(26, int(0.025 * H))
+    else:
+        # 2) Dark neutral bars/banners (charcoal/black), heavier opening filters
+        #    out thick glyph strokes of dark headings on light backgrounds.
+        dark_raw = (lum < 90.0) & (chroma <= 55.0)
+        dark_mask = ndimage.binary_opening(dark_raw, np.ones((15, 15), bool))
+        masks = (sat_mask, dark_mask)
+        min_area = max(3000, int(0.0025 * W * H))
+        min_w = max(80, int(0.06 * W))
+        min_h = max(28, int(0.028 * H))
 
     out = []
-    for mask in (sat_mask, dark_mask):
+    for mask in masks:
         lab, _ = ndimage.label(mask)
         for i, sl in enumerate(ndimage.find_objects(lab), start=1):
             ys, xs = sl
@@ -159,9 +186,14 @@ def split_card(lum, sat, chroma, card):
     sl = (slice(y0, y1 + 1), slice(x0, x1 + 1))
     # Require higher chroma (70) so dark-navy / dark-purple text (chroma ~35-55,
     # low luminance) is never misclassified as a coloured icon.
+    card_lum = float(np.median(lum[sl]))
+    is_dark_card = card_lum < 128.0
     iconish = is_accent_pixel(lum[sl], sat[sl], chroma[sl],
                               min_chroma=70.0, min_sat=0.32, max_lum=220.0)
-    ink = (lum[sl] < 205.0) & (~iconish)
+    if is_dark_card:
+        ink = (lum[sl] > card_lum + 45.0) & (~iconish)
+    else:
+        ink = (lum[sl] < 205.0) & (~iconish)
     mask = ndimage.binary_closing(iconish | ink, np.ones((3, 5), bool))
     lab, _ = ndimage.label(mask)
 
@@ -208,23 +240,32 @@ def split_card(lum, sat, chroma, card):
         else:
             lines.append(dict(b))
 
+    for L in lines:
+        L['light'] = is_dark_card
     return icon_box, sorted(lines, key=lambda z: z['y0'])
 
 
 def light_in_block(arr, box):
     """Light glyphs inside a coloured/dark block -> candidate line boxes.
 
-    Splits at wide horizontal gaps so decorative icons and separate labels
-    become distinct candidate boxes.
+    Insets slightly from the outer bounding box so white rounded corners of
+    accent nodes are never mistaken for light text glyphs. Splits at wide
+    horizontal gaps so decorative icons and separate labels become distinct.
     """
     x0, y0, x1, y1 = box
     H, W, _ = arr.shape
-    x0, y0 = max(0, x0), max(0, y0)
-    x1, y1 = min(W - 1, x1), min(H - 1, y1)
+    bw, bh = x1 - x0 + 1, y1 - y0 + 1
+    inset_x = min(14, max(4, bw // 12))
+    inset_y = min(8, max(2, bh // 10))
+    x0, y0 = max(0, x0 + inset_x), max(0, y0 + inset_y)
+    x1, y1 = min(W - 1, x1 - inset_x), min(H - 1, y1 - inset_y)
+    if x1 <= x0 or y1 <= y0:
+        return []
     reg = np.asarray(arr[y0:y1 + 1, x0:x1 + 1], dtype=np.float32)
     lum = 0.299 * reg[:, :, 0] + 0.587 * reg[:, :, 1] + 0.114 * reg[:, :, 2]
+    thr = max(175.0, min(200.0, float(np.median(lum)) + 55.0))
     m = ndimage.binary_opening(
-        ndimage.binary_closing(lum > 200.0, np.ones((3, 3), bool)),
+        ndimage.binary_closing(lum > thr, np.ones((3, 3), bool)),
         np.ones((2, 2), bool))
     if m.sum() < 30:
         return []
@@ -279,10 +320,14 @@ def dark_outside(arr, cards, accent_boxes):
     curves are ignored.
     """
     H, W, _ = arr.shape
+    is_dark, _, bg_lum = detect_canvas_polarity(arr)
     lum, sat, chroma = rgb_to_hsv_metrics(arr)
     accent_gfx = is_accent_pixel(lum, sat, chroma,
                                  min_chroma=65.0, min_sat=0.35, max_lum=220.0)
-    m = (lum < 165.0) & (~accent_gfx)
+    if is_dark:
+        m = (lum > bg_lum + 65.0) & (~accent_gfx)
+    else:
+        m = (lum < 165.0) & (~accent_gfx)
     excl = np.zeros((H, W), bool)
     for (x0, y0, x1, y1) in list(cards) + list(accent_boxes):
         excl[max(0, y0 - 4):min(H - 1, y1) + 5,
@@ -360,19 +405,12 @@ def flag_for_review(b, accent_blocks, W, H):
     return False, ''
 
 
-def main():
-    ensure_utf8_stdio()
-    ap = argparse.ArgumentParser(
-        description='Measure a diagram image into spec.json (multi-theme HSV).'
-    )
-    ap.add_argument('image', help='Source diagram PNG/JPG')
-    ap.add_argument('--out', required=True, help='Output spec.json path')
-    ap.add_argument('--font', default=None,
-                    help='Override default font family name in spec.json')
-    args = ap.parse_args()
-
-    arr = np.asarray(Image.open(args.image).convert('RGB'))
+def measure_image(image_path, font_override=None):
+    """Measure a diagram image and return a spec dict (no absolute paths stored)."""
+    with Image.open(image_path) as im:
+        arr = np.asarray(im.convert('RGB'))
     H, W = arr.shape[:2]
+    is_dark, bg_rgb, _ = detect_canvas_polarity(arr)
     lum, sat, chroma = rgb_to_hsv_metrics(arr)
 
     cards = find_cards(arr)
@@ -388,6 +426,7 @@ def main():
         for i, ln in enumerate(lines, start=1):
             w = ln['x1'] - ln['x0'] + 1
             h = ln['y1'] - ln['y0'] + 1
+            light_line = bool(ln.get('light', False))
             blocks.append({
                 'text': '[L%d]' % i,
                 'x': card[0] + ln['x0'] - 3, 'y': card[1] + ln['y0'] - 3,
@@ -397,7 +436,8 @@ def main():
                 'colour': dominant_colour(arr, card[0] + ln['x0'],
                                           card[1] + ln['y0'],
                                           card[0] + ln['x1'],
-                                          card[1] + ln['y1']),
+                                          card[1] + ln['y1'],
+                                          light=light_line),
                 'align': 'left', 'source': 'card',
             })
             n_card += 1
@@ -426,7 +466,7 @@ def main():
             'w': w + 6, 'h': h + 6,
             'ink_w': w, 'ink_h': h,
             'size_px': None, 'bold': (h >= int(0.03 * H)),
-            'colour': dominant_colour(arr, x0, y0, x1, y1),
+            'colour': dominant_colour(arr, x0, y0, x1, y1, light=is_dark),
             'align': align, 'source': 'page',
         })
         n_page += 1
@@ -449,7 +489,9 @@ def main():
     _, _, detected_font = find_default_fonts()
     spec = {
         'size': [W, H],
-        'source_image': os.path.basename(args.image),
+        'theme': 'dark' if is_dark else 'light',
+        'canvas_bg': '#%02X%02X%02X' % bg_rgb,
+        'source_image': os.path.basename(image_path),
         'text_blocks': blocks,
         'text_rects': rects,
         'icon_boxes': icons,
@@ -458,21 +500,40 @@ def main():
         'blue_blocks': accent_blocks,   # legacy alias for backward compat
         'page_text_rects': page_rects,
         'slide_width_in': 13.3333,
-        'font': args.font or detected_font,
+        'font': font_override or detected_font,
         'review_queue': queue,
         'notes': ('Replace every [L*] / [B] / [P*] placeholder with real text, '
                   'verify every entry in review_queue, then run calibrate.py.'),
     }
+    return spec, {'cards': len(cards), 'accent_blocks': len(accent_blocks),
+                  'icons': len(icons), 'card_text': n_card,
+                  'accent_text': n_accent, 'page_text': n_page}
+
+
+def main():
+    ensure_utf8_stdio()
+    ap = argparse.ArgumentParser(
+        description='Measure a diagram image into spec.json (multi-theme HSV).'
+    )
+    ap.add_argument('image', help='Source diagram PNG/JPG')
+    ap.add_argument('--out', required=True, help='Output spec.json path')
+    ap.add_argument('--font', default=None,
+                    help='Override default font family name in spec.json')
+    args = ap.parse_args()
+
+    spec, counts = measure_image(args.image, font_override=args.font)
+    W, H = spec['size']
+    queue = spec['review_queue']
     with open(args.out, 'w', encoding='utf-8') as f:
         json.dump(spec, f, ensure_ascii=False, indent=2)
 
-    print('size          : %d x %d' % (W, H))
-    print('cards         : %d' % len(cards))
-    print('accent blocks : %d' % len(accent_blocks))
-    print('icons         : %d' % len(icons))
-    print('card text     : %d' % n_card)
-    print('accent text   : %d' % n_accent)
-    print('page text     : %d' % n_page)
+    print('size          : %d x %d (theme=%s, bg=%s)' % (W, H, spec['theme'], spec['canvas_bg']))
+    print('cards         : %d' % counts['cards'])
+    print('accent blocks : %d' % counts['accent_blocks'])
+    print('icons         : %d' % counts['icons'])
+    print('card text     : %d' % counts['card_text'])
+    print('accent text   : %d' % counts['accent_text'])
+    print('page text     : %d' % counts['page_text'])
     print('-> %s' % args.out)
 
     if queue:

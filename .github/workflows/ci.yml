@@ -48,10 +48,11 @@ jobs:
           for root, dirs, files in os.walk('.'):
               dirs[:] = [d for d in dirs if d not in skip_dirs]
               for fn in files:
-                  if not fn.endswith(('.py', '.md', '.txt', '.yml', '.yaml')):
+                  if not fn.endswith(('.py', '.md', '.txt', '.yml', '.yaml', '.json')):
                       continue
                   p = os.path.join(root, fn)
-                  txt = open(p, encoding='utf-8').read()
+                  raw = open(p, 'rb').read()
+                  txt = raw.decode('utf-16') if raw.startswith((b'\xff\xfe', b'\xfe\xff')) else raw.decode('utf-8')
                   for needle in forbidden:
                       if needle in txt:
                           bad.append((p, needle))
@@ -62,7 +63,7 @@ jobs:
           print('Hygiene gate passed: 0 forbidden tokens.')
 
       - name: Syntax check all scripts
-        run: python -m py_compile scripts/_common.py scripts/measure.py scripts/erase_text.py scripts/calibrate.py scripts/build_pptx.py scripts/check_editable.py scripts/verify.py examples/generate_demo.py
+        run: python -m py_compile scripts/_common.py scripts/measure.py scripts/erase_text.py scripts/calibrate.py scripts/build_pptx.py scripts/check_editable.py scripts/verify.py scripts/export_topology.py scripts/harness.py scripts/mcp_server.py examples/generate_demo.py examples/golden_benchmark.py
 
       - name: Run unit & end-to-end tests
         run: python -m unittest discover -s tests -v

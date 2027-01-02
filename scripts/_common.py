@@ -15,6 +15,9 @@ import sys
 import numpy as np
 
 
+VERSION = '1.1.0'
+
+
 def ensure_utf8_stdio():
     """Avoid UnicodeEncodeError on non-UTF-8 Windows consoles (e.g. cp1252)."""
     for stream in (sys.stdout, sys.stderr):
@@ -48,6 +51,27 @@ def is_accent_pixel(lum, sat, chroma,
                     min_chroma=55.0, min_sat=0.28, max_lum=225.0):
     """True for saturated foreground colours of ANY hue (not grey/white/black)."""
     return (chroma >= min_chroma) & (sat >= min_sat) & (lum <= max_lum)
+
+
+def detect_canvas_polarity(arr, border_px=6):
+    """Sample border pixels to detect dark vs light canvas polarity.
+
+    Returns (is_dark_canvas, bg_rgb_tuple, bg_lum_float).
+    """
+    a = np.asarray(arr, dtype=np.float32)
+    h, w = a.shape[:2]
+    b = max(1, min(int(border_px), h // 4, w // 4))
+    strips = [
+        a[:b, :, :].reshape(-1, 3),
+        a[-b:, :, :].reshape(-1, 3),
+        a[:, :b, :].reshape(-1, 3),
+        a[:, -b:, :].reshape(-1, 3),
+    ]
+    border = np.concatenate(strips, axis=0)
+    med = np.median(border, axis=0)
+    bg_rgb = (int(round(med[0])), int(round(med[1])), int(round(med[2])))
+    bg_lum = 0.299 * float(med[0]) + 0.587 * float(med[1]) + 0.114 * float(med[2])
+    return (bg_lum < 110.0), bg_rgb, float(bg_lum)
 
 
 def rgb_hex_luminance(hexstr, default=0.0):

@@ -117,3 +117,43 @@ tf.margin_left = tf.margin_right = 0
 - **速度对比**（实战 1672×941 信息图）：纯手工逆向测量约 49 分钟；走本技能约 3.8 分钟（脚本执行约 20 秒 + 人工/多模态填字与目视校验约 3.5 分钟），**提速约 12.7 倍**。
 - **不适用场景**：照片/复杂纹理背景（无纯色或平滑渐变底可插值）。
 - **两层结构上限**：图形部分为位图，不支持挪动卡片或改形状颜色。若用户明确要求形状级编辑，可按「结构层模式」将卡片/连线升级为原生形状、图标按饱和色裁剪成独立小图、渐变条单独去字叠加文字（成本约 3~4 倍）。
+
+## MCP Server 即插即用接入（v1.1.0）
+
+仓库内置纯标准库 JSON-RPC 2.0 **stdio MCP Server**（`scripts/mcp_server.py`，同时兼容 NDJSON 与 `Content-Length` 帧协议）：
+
+| 工具名 | 作用 |
+|:---|:---|
+| `diagram_doctor` | 只读体检：Python、4 项依赖、跨平台字体与 LibreOffice 可用性 |
+| `diagram_measure` | 测量流程图截图（支持浅色/深色画布与多色节点），返回 `spec_path` 与 `review_queue` |
+| `diagram_export_topology` | 导出 `diagram-topology/v1` 节点/连线 JSON 与 Mermaid `flowchart` |
+| `diagram_build_and_verify` | 运行自愈闭环 Harness（去字/标定/PPTX 构建/校验/对齐/拓扑导出） |
+| `diagram_check_editable` | 离线校验 PPTX 原生可编辑性、字号范围与中文三字体槽 |
+
+**Antigravity / 通用 MCP 配置示例**：
+
+```json
+{
+  "mcpServers": {
+    "diagram-to-pptx": {
+      "command": "python",
+      "args": ["<REPO_DIR>/scripts/mcp_server.py"]
+    }
+  }
+}
+```
+
+## 自愈闭环 Harness 与结构化拓扑中间层
+
+- **Harness 自动诊断重试**（`scripts/harness.py`）：
+  ```bash
+  python scripts/harness.py diagram.png --spec spec.json --out out.pptx \
+    --topology topology.json --mermaid diagram.mmd --diff diff.png --report report.json
+  ```
+  自动针对残字（扩框 + `dilate=1`）、标定异常（缩框至字墨 / 提升 `max_px` / 局部调字号）与 LibreOffice 对齐偏差（`dx`/`dy` 与字宽比例阻尼修正）执行最多 `max_retries=3` 轮自愈重试。
+- **结构化拓扑导出**（`scripts/export_topology.py`）：
+  ```bash
+  python scripts/export_topology.py diagram.png --spec spec.json \
+    --out topology.json --mermaid-out diagram.mmd
+  ```
+  输出 `diagram-topology/v1`（节点 `cards`/`nodes`/`banners`、像素验证连线 `edges` 与 `annotations`），不编造未检测到的连线。
