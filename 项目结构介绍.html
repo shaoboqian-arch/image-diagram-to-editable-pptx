@@ -252,7 +252,7 @@ details.month-group summary {
       <div class="title-row">
         <h1>image-diagram-to-editable-pptx（流程图截图转可编辑 PPTX） · 项目结构介绍</h1>
         <span class="badge b-info">#23</span>
-        <span class="badge b-ok">V1.0.0</span>
+        <span class="badge b-ok">V1.1.0</span>
         <span class="badge b-ok">公开</span>
       </div>
       <div class="subtitle">将流程图 / 架构图 / 信息图截图重建为「文字可编辑、图形像素级保真」的原生 PPTX</div>
@@ -268,12 +268,12 @@ details.month-group summary {
   <section class="kpi-grid">
     <div class="kpi"><div class="kpi-k">技术栈</div><div class="kpi-v">Python / python-pptx / LibreOffice</div></div>
     <div class="kpi"><div class="kpi-k">设计定位</div><div class="kpi-v">文档智能 · 两层保真 · Agent Skill</div></div>
-    <div class="kpi"><div class="kpi-k">当前里程碑</div><div class="kpi-v">V1.0.0（MIT 开源 + 双平台 CI + Agent Skill）</div></div>
+    <div class="kpi"><div class="kpi-k">当前里程碑</div><div class="kpi-v">V1.1.0（MIT 开源 · MCP · Harness 自愈 · 拓扑导出）</div></div>
     <div class="kpi"><div class="kpi-k">最近日期</div><div class="kpi-v">2026-12-29</div></div>
   </section>
 
   <section class="section"><h2>项目简介</h2><div class="prose"><p>image-diagram-to-editable-pptx 把流程图、架构图和信息图截图重建为「文字可编辑、图形像素级保真」的原生 PowerPoint（.pptx）。用 PPT 形状重画流程图时，圆角、连线、箭头、图标、渐变和阴影很容易走样；本工具改用「干净去字底图 + 上层原生文本框」的两层结构，做到图形原样保留、文字双击即改。</p><p>它既是一套可直接运行的 跨平台多色通用 Python 管线，也是一个即插即用的 Agent Skill（兼容 Antigravity / Claude Code / Codex 等）。全部处理在本机离线完成，不上传业务原图，也不在产物中写入本机绝对路径。</p></div></section>
-  <section class="section"><h2>主要功能模块</h2><div class="cards-grid"><article class="sub-card"><h3>🧩 两层结构重建（文字可编辑 + 图形保真）</h3><ul><li>┌──────────────────────────────────────────┐</li><li>│  上层：原生 PowerPoint 文本框             │  ← 真文字，可双击改字、改色、改字体</li><li>├──────────────────────────────────────────┤</li><li>│  下层：去字后的干净背景 PNG               │  ← 图标 / 连线 / 渐变与原图像素一致</li><li>└──────────────────────────────────────────┘</li><li>下层保留原图全部图标、连线、箭头、渐变与阴影，上层写入原生可编辑文本框与 CJK 三字体槽（a:latin / a:ea / a:cs）</li><li>修复右对齐文本框扩框方向（向左扩以锚定右边缘），避免重复写入 a:ea / a:cs 节点</li></ul></article><article class="sub-card"><h3>🎨 HSV 多色通用检测与跨平台探测</h3><ul><li>HSV 多色通用检测：原生支持蓝 / 橙 / 绿 / 红 / 紫 / 青及深灰中性横幅，保护任意颜色图标并防止深海军蓝正文被误吞为图标</li><li>跨平台自动探测：自动适配 Windows（微软雅黑）、macOS（STHeiti / PingFang SC）、Linux（Noto Sans CJK SC / WenQuanYi），并自动查找 LibreOffice soffice；支持环境变量与 CLI 覆盖</li><li>动态边界与隐私脱敏：measure.py 使用动态 W, H 阈值、排除彩色连接箭头、合并中文标点后同行长句，且 source_image 仅记录文件名不泄露本机路径</li></ul></article><article class="sub-card"><h3>🛡️ 三道自动质量闸门</h3><ul><li>calibrate.py 基于 font.getbbox() 动态画布（超长横幅不截断），亮色极性按色值亮度自动判定，触及搜索上限显式报 HIT-SEARCH-CAP</li><li>verify.py 默认取原图实际宽度、TemporaryDirectory() 自动清理临时文件，支持中西文混排自动间距识别与 --strict 退出码</li></ul></article><article class="sub-card"><h3>🤖 即插即用 Agent Skill</h3><ul><li>仓库内置完整 SKILL.md（含踩坑清单与验收口径），可直接作为 Agent Skill 挂载到主流编码 Agent</li><li>安装后可直接用自然语言发起：「把这张架构图截图做成文字可编辑的 PPTX，图形尽量不要走样」</li></ul></article></div></section>
+  <section class="section"><h2>主要功能模块</h2><div class="cards-grid"><article class="sub-card"><h3>🧩 两层结构重建（文字可编辑 + 图形保真）</h3><ul><li>┌──────────────────────────────────────────┐</li><li>│  上层：原生 PowerPoint 文本框             │  ← 真文字，可双击改字、改色、改字体</li><li>├──────────────────────────────────────────┤</li><li>│  下层：去字后的干净背景 PNG               │  ← 图标 / 连线 / 渐变与原图像素一致</li><li>└──────────────────────────────────────────┘</li><li>下层保留原图全部图标、连线、箭头、渐变与阴影，上层写入原生可编辑文本框与 CJK 三字体槽（a:latin / a:ea / a:cs）</li><li>修复右对齐文本框扩框方向（向左扩以锚定右边缘），避免重复写入 a:ea / a:cs 节点</li></ul></article><article class="sub-card"><h3>🎨 HSV 多色通用检测与跨平台探测</h3><ul><li>HSV 多色通用检测：原生支持蓝 / 橙 / 绿 / 红 / 紫 / 青及深灰中性横幅，保护任意颜色图标并防止深海军蓝正文被误吞为图标</li><li>跨平台自动探测：自动适配 Windows（微软雅黑）、macOS（STHeiti / PingFang SC）、Linux（Noto Sans CJK SC / WenQuanYi），并自动查找 LibreOffice soffice；支持环境变量与 CLI 覆盖</li><li>动态边界与隐私脱敏：measure.py 使用动态 W, H 阈值、排除彩色连接箭头、合并中文标点后同行长句，且 source_image 仅记录文件名不泄露本机路径</li></ul></article><article class="sub-card"><h3>🛡️ 三道自动质量闸门</h3><ul><li>calibrate.py 基于 font.getbbox() 动态画布（超长横幅不截断），亮色极性按色值亮度自动判定，触及搜索上限显式报 HIT-SEARCH-CAP</li><li>verify.py 默认取原图实际宽度、TemporaryDirectory() 自动清理临时文件，支持中西文混排自动间距识别与 --strict 退出码</li></ul></article><article class="sub-card"><h3>🤖 标准 MCP Server、Harness 自愈与拓扑导出（`v1.1.0`）</h3><ul><li>标准 stdio MCP Server（scripts/mcp_server.py）：纯标准库 JSON-RPC 2.0（兼容 NDJSON / Content-Length 双帧），暴露 diagram_doctor、diagram_measure、diagram_export_topology、diagram_build_and_verify、diagram_check_editable 5 个工具，让主流 Agent 即插即用</li><li>Agent Harness 自愈闭环（scripts/harness.py）：串联去字、标定、构建、可编辑性与 LibreOffice 渲染核验，针对残字、字号越界与渲染偏移自动执行有界（max_retries=3）诊断重试</li><li>结构化拓扑中间层（scripts/export_topology.py）：同步产出 diagram-topology/v1 节点/连线 JSON 与 Mermaid flowchart，不编造未检测到的连线</li><li>深色背景与多风格布局感知：自动探测画布亮暗极性，原生兼容深色主题、密集九宫格、中英混排与六色高饱和节点（light_in_block 自动内缩圆角防止白底角点误检）</li><li>仓库内置完整 SKILL.md（含 MCP 配置、踩坑清单与验收口径），可直接作为 Agent Skill 挂载到主流编码 Agent</li></ul></article></div></section>
   <section class="section"><h2>技术栈</h2><div class="tbl-wrap"><table><thead><tr><th>层级</th><th>技术选型</th></tr></thead><tbody><tr><td class="k-col">核心语言与管线</td><td>Python 3.10+（6 步确定性 CLI 流水线）</td></tr><tr><td class="k-col">图像与 PPT 生成</td><td>Pillow · NumPy · python-pptx（详见 requirements.txt）</td></tr><tr><td class="k-col">渲染核验</td><td>LibreOffice Impress（无头回图）+ 系统 CJK 字体探测</td></tr><tr><td class="k-col">测试与门禁</td><td>unittest 单元/端到端测试 + GitHub Actions 双平台 CI（Ubuntu + Windows）</td></tr></tbody></table></div></section>
   <section class="section"><h2>项目目录结构</h2><pre class="tree">image-diagram-to-editable-pptx/
 ├── SKILL.md                       # Agent Skill 主文档（含完整踩坑与验收口径）
@@ -281,15 +281,18 @@ details.month-group summary {
 ├── LICENSE                        # MIT License
 ├── requirements.txt               # Python 依赖
 ├── scripts/
-│   ├── _common.py                 # 通用 HSV 指标 + 跨平台字体/LibreOffice 探测
-│   ├── measure.py                 # ① 测量与评审队列
+│   ├── _common.py                 # 通用 HSV 指标 + 画布极性 + 跨平台探测
+│   ├── measure.py                 # ① 测量与评审队列（支持深色/密集/多色）
 │   ├── erase_text.py              # ② 横向插值去字与残字自检
 │   ├── calibrate.py               # ③ 逐块像素标定
 │   ├── build_pptx.py              # ④ 生成 PPTX 与字号闸门
 │   ├── check_editable.py          # ⑤ 原生可编辑性与 CJK 三槽校验
-│   └── verify.py                  # ⑥ LibreOffice 渲染核验与差异叠加图
-├── examples/                      # 合成演示生成器与实测产物
-├── tests/                         # 单元测试 + 端到端测试
+│   ├── verify.py                  # ⑥ LibreOffice 渲染核验与差异叠加图
+│   ├── export_topology.py         # 结构化拓扑中间层导出（JSON + Mermaid）
+│   ├── harness.py                 # 自愈诊断重试闭环 Harness
+│   └── mcp_server.py              # 标准 stdio JSON-RPC 2.0 MCP Server
+├── examples/                      # 合成演示生成器、多风格黄金评测集与实测产物
+├── tests/                         # 单元 + E2E + 自愈 + MCP 集成测试
 └── .github/workflows/ci.yml       # Ubuntu + Windows 双平台 CI 与卫生门禁</pre></section>
   <section class="section"><h2>运行与验证入口</h2><div class="cmd-block"><div class="cmd-label">操作说明 · 命令行（六步流水线）</div><pre class="cmd">S=&quot;scripts&quot;
 
